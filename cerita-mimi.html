@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cerita Mimi – Interaktif</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Bubbles&display=swap" rel="stylesheet">
+
+<style>
+body{
+  margin:0;
+  padding:0;
+  overflow:hidden;
+  font-family:"Rubik Bubbles",cursive;
+  background:#a8d2ff;
+  transition:background 1s ease;
+}
+@keyframes cloudSlide{
+  from{transform:translateX(0)}
+  to{transform:translateX(-33%)}
+}
+.awan-container{
+  position:absolute; top:-100px; left:0;
+  width:260%; height:200px;
+  display:flex; animation:cloudSlide 35s linear infinite;
+  z-index:3; pointer-events:none;
+}
+.awan-container img{
+  width:200%; height:160%; object-fit:contain; opacity:.95;
+}
+.tanah{
+  position:absolute; bottom:0; width:100%; height:180px;
+  background:url("tanah.png") center/cover no-repeat;
+  z-index:1;
+}
+.pohon-kiri{ position:absolute; bottom:30px; left:-10px; width:420px; z-index:2; }
+.pohon-kanan{ position:absolute; bottom:60px; right:-30px; width:420px; z-index:2; }
+.rumah{ position:absolute; bottom:50px; left:50%; transform:translateX(-50%); width:380px; z-index:2; }
+
+.ulat{
+  position:absolute; bottom:30px; left:30%;
+  transform:translateX(-50%);
+  width:100px; transition:.8s; opacity:0; z-index:10;
+}
+.ulat.show{opacity:1}
+#kupu{
+  position:absolute; top:20px; left:-250px; width:80px; opacity:0;
+  z-index:2; transition:1.2s ease; pointer-events:none;
+}
+#kupu.fly{ opacity:1; transform:translateX(420px); }
+#ulat.kupu-mode{ width:100px; bottom:210px; left:20%; transform:translateX(-50%); opacity:1; }
+
+.scene{
+  position:absolute; inset:0; display:flex; flex-direction:column;
+  justify-content:center; text-align:center; padding:40px;
+  color:#fff; opacity:0; pointer-events:none;
+  transition:opacity .8s ease; z-index:5;
+}
+.scene.active{opacity:1; pointer-events:auto;}
+.teks{
+  font-size:32px; max-width:900px; margin:0 auto 30px;
+  line-height:1.4;
+  text-shadow:0 2px 3px rgba(0,0,0,.25);
+}
+.btn-next{
+  background:rgba(255,255,255,.9); border:none;
+  padding:12px 26px; font-size:22px;
+  border-radius:18px; cursor:pointer;
+  transition:.2s; font-family:"Rubik Bubbles";
+}
+.btn-next:hover{transform:scale(1.07)}
+</style>
+</head>
+
+<body>
+
+<div class="awan-container">
+  <img src="awan.png"><img src="awan.png"><img src="awan.png">
+  <img src="awan.png"><img src="awan.png"><img src="awan.png">
+</div>
+
+<div class="tanah"></div>
+<img src="pohon-kiri.png" class="pohon-kiri">
+<img src="pohon-kanan.png" class="pohon-kanan">
+<img src="rumah.png" class="rumah">
+
+<img id="kupu" src="kupu.png">
+<img id="ulat" class="ulat" src="ulat-normal.png">
+
+<div id="scenes-container"></div>
+
+<!-- AUDIO GLOBAL -->
+<audio id="sceneAudio"></audio>
+
+<script>
+const ulat = document.getElementById("ulat");
+const kupu = document.getElementById("kupu");
+const audio = document.getElementById("sceneAudio");
+let current = 1;
+
+/* ===== AUDIO PER SCENE ===== */
+const sceneSounds = {
+  1:"audio/scene1.mp3",
+  2:"audio/scene2.mp3",
+  3:"audio/scene3.mp3",
+  4:"audio/scene4.mp3",
+  5:"audio/scene5.mp3",
+  6:"audio/scene6.mp3",
+  7:"audio/scene7.mp3",
+  8:"audio/scene8.mp3",
+  9:"audio/scene9.mp3"
+};
+
+function playSceneAudio(id){
+  if(!sceneSounds[id]) return;
+  audio.pause();
+  audio.currentTime = 0;
+  audio.src = sceneSounds[id];
+  audio.play().catch(()=>{});
+}
+
+/* ===== CERITA ===== */
+const defaultCerita=[
+  {isi:"Di sebuah kebun apel, hiduplah seekor ulat bernama <b>Mimi</b>.", aktif:true},
+  {isi:"Namun, Mimi sering merasa kesepian dan tidak memiliki teman.", aktif:true},
+  {isi:"Suatu hari, Mimi melihat kupu-kupu cantik terbang tinggi.", aktif:true},
+  {isi:"\"Bagaimana caranya agar aku bisa terbang?\" pikir Mimi.", aktif:true},
+  {isi:"Mimi pun mencari jawaban kepada pohon apel.", aktif:true},
+  {isi:"Pohon apel berkata: bersabarlah, semua ada waktunya.", aktif:true},
+  {isi:"Mimi membuat kepompong dan menunggu dengan sabar.", aktif:true},
+  {isi:"Hari demi hari berlalu, Mimi berubah menjadi kupu-kupu.", aktif:true},
+  {isi:"<b>Pesan moral:</b> Kesabaran membawa kita pada impian.", aktif:true}
+];
+
+function getCerita(){
+  return JSON.parse(localStorage.getItem("ceritaData"))
+    ?.filter(c=>c.aktif!==false)
+    .map(c=>c.isi) || defaultCerita.map(c=>c.isi);
+}
+
+function renderScenes(){
+  const cerita = getCerita();
+  const container = document.getElementById("scenes-container");
+  container.innerHTML="";
+
+  cerita.forEach((text,i)=>{
+    const scene=document.createElement("div");
+    scene.className="scene"+(i===0?" active":"");
+    scene.id="scene"+(i+1);
+
+    const teks=document.createElement("div");
+    teks.className="teks";
+    teks.innerHTML=text;
+
+    const btn=document.createElement("button");
+    btn.className="btn-next";
+    btn.innerText=i<cerita.length-1?"Lanjut":"Selesai";
+    btn.onclick=()=> {
+      if(i===0) playSceneAudio(1); // trigger autoplay permission
+      i<cerita.length-1 ? nextScene(i+2) : window.location.href="dashboard-guru.html";
+    };
+
+    scene.appendChild(teks);
+    scene.appendChild(btn);
+    container.appendChild(scene);
+  });
+
+  current=1;
+  ulat.src="ulat-normal.png";
+  ulat.classList.add("show");
+}
+
+renderScenes();
+window.addEventListener("storage", renderScenes);
+
+function nextScene(id){
+  document.getElementById("scene"+current)?.classList.remove("active");
+  document.getElementById("scene"+id)?.classList.add("active");
+  current=id;
+
+  playSceneAudio(id);
+
+  kupu.classList.remove("fly");
+  if(id===3) kupu.classList.add("fly");
+
+  if(id===7){
+    ulat.src="kepompong.png";
+    document.body.style.background="#0a1a3a";
+  }else if(id>=8){
+    ulat.src="kupu-mimi.png";
+    ulat.classList.add("kupu-mode");
+  }else{
+    ulat.src="ulat-normal.png";
+    document.body.style.background="#a8d2ff";
+  }
+}
+</script>
+
+</body>
+</html>
